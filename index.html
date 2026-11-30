@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#070b10" />
+  <meta name="description" content="SHADOW PROTOCOL: ZERO HOUR — a cinematic sci-fi shooter." />
+  <title>SHADOW PROTOCOL: ZERO HOUR</title>
+</head>
+<body>
+  <div id="app">
+    <canvas id="game"></canvas>
+    <div class="grain"></div>
+    <div class="vignette"></div>
+    <div id="menu" class="screen">
+      <div class="topline"><span class="brand-mark">S / P</span><span>FIELD OPERATIONS <i>·</i> NOVA-7</span><span class="system"><b></b> SYSTEM ONLINE</span></div>
+      <main class="menu-main">
+        <div class="eyebrow"><span class="line"></span> YEAR 2097 &nbsp; / &nbsp; THE QUIET AFTER</div>
+        <h1>SHADOW<br><span>PROTOCOL</span></h1>
+        <div class="title-sub">ZERO <span>HOUR</span></div>
+        <p class="intro">The network is gone. The city is listening.<br>Find out what ZERO is trying to hide.</p>
+        <nav class="menu-actions">
+          <button class="primary" data-mode="campaign"><span>01</span> BEGIN CAMPAIGN <b>↗</b></button>
+          <button data-mode="training"><span>02</span> TRAINING SIMULATION <b>↗</b></button>
+          <button data-mode="survival"><span>03</span> SURVIVAL PROTOCOL <b>↗</b></button>
+          <button id="settings-open"><span>04</span> SYSTEM SETTINGS <b>＋</b></button>
+          <button id="credits-open"><span>05</span> CREDITS <b>＋</b></button>
+          <button id="exit-game"><span>06</span> EXIT TO DESKTOP <b>↗</b></button>
+        </nav>
+        <div class="menu-foot"><span>PRESS <kbd>ENTER</kbd> TO DEPLOY</span><span>BUILD 0.9.7 &nbsp; / &nbsp; DIRECT ACTION</span></div>
+      </main>
+      <aside class="briefing"><div class="briefing-label">INCOMING TRANSMISSION <span>● REC</span></div><div class="briefing-rule"></div><p>“If you can hear this, NOVA-7 has already gone dark. Do not trust the signal. Do not let it find you.”</p><small>— ECHO-6 // LAST KNOWN PING: 03:17:42</small><div class="scanline"></div></aside>
+      <div class="menu-bottom"><span>YAHYA IBRAHIM <i>·</i> INDEPENDENT FIELD DIVISION</span><span>U.C.T. 2097.11.08 &nbsp; 03:17:42</span></div>
+      <div class="menu-overlay" id="settings-panel"><div class="settings-card"><div class="panel-top"><span>FIELD CONFIGURATION</span><button id="settings-close">×</button></div><h2>System settings</h2><label>LOOK SENSITIVITY <input id="sensitivity" type="range" min="0.4" max="2" step="0.1" value="1"><output>1.0</output></label><label>MASTER VOLUME <input id="volume" type="range" min="0" max="1" step="0.05" value="0.35"><output>35%</output></label><label>VISUAL PRESET <select id="quality"><option>LOW</option><option>MEDIUM</option><option selected>HIGH</option><option>ULTRA</option><option>CINEMATIC</option></select></label><p class="setting-note">Adaptive effects scale to your hardware. Mouse capture begins on deployment.</p></div></div>
+      <div class="menu-overlay" id="credits-panel"><div class="settings-card"><div class="panel-top"><span>FIELD ARCHIVE // PERSONNEL</span><button id="credits-close">×</button></div><h2>Credits</h2><p class="setting-note"><b>SHADOW PROTOCOL: ZERO HOUR</b><br><br>Created by <b>YAHYA IBRAHIM</b><br>Independent Field Division<br><br>Direction · Systems · World Design<br>Built for the survivors of NOVA-7.</p></div></div>
+      <div class="menu-bottom"><span>YAHYA IBRAHIM <i>·</i> INDEPENDENT FIELD DIVISION</span><span>U.C.T. 2097.11.08 &nbsp; 03:17:42</span></div>
+    </div>
+    <div id="hud" class="hidden">
+      <div class="hud-top"><div class="location"><span class="tiny-mark">S/P</span><div><b id="area-name">NOVA-7 / DOWNTOWN</b><small>TACTICAL FEED <i>●</i> LIVE</small></div></div><div class="compass"><span>N</span><div class="compass-line"></div><span id="heading">000°</span></div><div class="mission-tag"><small>ACTIVE DIRECTIVE</small><b id="mission-label">SIGNAL IN THE STATIC</b></div></div>
+      <div class="objective"><span class="objective-dot"></span><div><small id="objective-kicker">PRIMARY OBJECTIVE // 01</small><b id="objective-text">Reach the relay beacon</b><span id="objective-distance">SIGNAL ACQUIRED</span></div></div>
+      <div class="center-reticle"><i></i><i></i><i></i><i></i><b></b></div>
+      <div class="hit-marker">×</div>
+      <div class="bottom-hud"><div class="vitals"><div class="vital-row"><span>VITALS</span><b id="health-number">100</b></div><div class="bar"><i id="health-bar"></i></div><div class="vital-row armor-row"><span>ARMOR</span><b id="armor-number">60</b></div><div class="bar armor-bar"><i id="armor-bar"></i></div><div class="vital-row stamina-row"><span>STAMINA</span><b id="stamina-number">100</b></div><div class="bar stamina-bar"><i id="stamina-bar"></i></div></div><div class="weapon"><div class="weapon-icon">⌁</div><div><small id="weapon-type">FIELD ISSUE // PULSE</small><b id="weapon-name">K-17 <span>ARC RIFLE</span></b></div><div class="ammo"><strong id="ammo">24</strong><span> / <i id="reserve">096</i></span><small>CHARGE</small></div></div><div class="equipment"><span class="equipment-key">G</span><div><b>SONIC DECOY</b><small>READY</small></div></div></div>
+      <div class="controls-hint"><kbd>W A S D</kbd> MOVE &nbsp; <kbd>SHIFT</kbd> SPRINT &nbsp; <kbd>SPACE</kbd> JUMP &nbsp; <kbd>CTRL</kbd> CROUCH &nbsp; <kbd>R</kbd> RELOAD &nbsp; <kbd>E</kbd> INTERACT &nbsp; <kbd>F</kbd> LOOT</div>
+      <div class="toast" id="toast"></div>
+      <div id="pause" class="pause-layer hidden"><div class="pause-card"><small>FIELD LINK INTERRUPTED</small><h2>PAUSED</h2><button id="resume">RESUME OPERATION <b>↗</b></button><button id="restart">RESTART CHECKPOINT</button><button id="return-menu">ABORT TO MENU</button><p>ESC TO RETURN TO FIELD</p></div></div>
+      <div id="mission-complete" class="pause-layer hidden"><div class="pause-card complete-card"><small>OBJECTIVE PACKAGE COMPLETE</small><h2>MISSION<br>ACCOMPLISHED</h2><p>ZERO is still out there. Keep moving.</p><button id="continue-campaign">CONTINUE <b>↗</b></button><button id="return-menu-complete">RETURN TO MENU</button></div></div>
+      <div id="death" class="pause-layer hidden"><div class="pause-card"><small>VITAL SIGNS LOST</small><h2>OPERATOR<br>DOWN</h2><button id="retry">REDEPLOY AT CHECKPOINT <b>↗</b></button><button id="return-menu-death">RETURN TO MENU</button></div></div>
+      <div id="crosshair-note">LMB FIRE &nbsp; · &nbsp; RMB AIM</div>
+    </div>
+    <div class="loading hidden" id="loading"><div class="load-word">NOVA-7 <span>//</span> INSERTION</div><div class="load-bar"><i></i></div><small>ESTABLISHING SECURE LINK...</small></div>
+  </div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
