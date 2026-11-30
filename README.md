@@ -1,10 +1,12 @@
 # SHADOW PROTOCOL: ZERO HOUR
 
-**Developer:** Yahya Ibrahim
-**Genre:** cinematic first-person sci-fi action shooter
-**Build:** playable browser prototype with procedural 3D environments
+**Developer:** YAHYA IBRAHIM
 
-## Run it
+**Genre:** cinematic sci-fi first-person action shooter
+
+**Build:** playable browser game prototype with procedural 3D environments
+
+## Run locally
 
 Requirements: Node.js 18+ and npm.
 
@@ -13,17 +15,25 @@ npm install
 npm run dev
 ```
 
-Open the local Vite URL printed in the terminal. For a production bundle, run `npm run build` (output is written to `dist/`).
+Open the local Vite URL printed in the terminal (normally `http://localhost:5173`). Keep the server running while you play. To create a production bundle, run `npm run build`; generated files go to `dist/`.
 
-## Play
+## Controls
 
 - **W / A / S / D** — move; **Shift** — sprint; **Ctrl** — crouch; **Space** — jump
-- **Mouse** — look; **Left mouse** — fire; **Right mouse** — aim
-- **1 / 2 / 3** — switch weapon; **R** — recharge; **E** — interact; **G** — sonic decoy
+- **Mouse** — look; **Left mouse** — fire (hold for pulse fire); **Right mouse** — aim
+- **1 / 2 / 3** — switch weapons; **R** — recharge; **E** — interact; **F** — collect supplies; **G** — deploy sonic decoy
 - **Esc** — pause / resume
 
-The campaign has three linked mission chapters with persistent checkpoints. Training provides a non-lethal target range; Survival escalates enemy waves. Progress and checkpoints are saved in browser local storage.
+## Game systems
 
-## Technical note
+- Three campaign chapters with persistent objective checkpoints and mission-complete screens
+- Training target drills and escalating Survival waves with score, elapsed time, and local best score
+- Three distinct fictional first-person weapons, damage/reload/recoil behavior, hostile awareness, squad alerting, search, retreat, and projectiles
+- Health, armor, stamina, collectible supply caches, difficulty selection, and recovery
+- Procedural city architecture, checkpoint and blacksite dressing, rain, wet road surfaces, emissive windows, real-time shadows, fog, and bloom on higher presets
+- Responsive tactical HUD with waypoint projection, interaction prompts, FPS/draw-call telemetry, pause/settings/credits screens, fullscreen, and motion-reduction setting
+- Locally synthesized ambience, footsteps, weapons, alerts, and interface cues; settings and campaign checkpoints save in browser storage
 
-This starter build is a browser game using Three.js with its WebGL renderer. It does **not** claim to use Vulkan: direct Vulkan is not a browser rendering API, so this implementation prioritizes a runnable, broadly compatible 3D game in the supplied web-preview environment. The scene uses procedural geometry, real-time lighting and shadows, fog, rain particles, first-person weapons, and synthesized audio cues; external game asset downloads are not required.
+## Rendering note
+
+This project uses Three.js with WebGL rendering, post-processing, and procedural assets. It does **not** claim to use Vulkan. Direct Vulkan is not a browser rendering API, so this version prioritizes a broadly compatible, runnable game in the supplied web-preview environment. Mission chapters currently reuse the same modular city route with distinct lighting and location set dressing; they are not separate large streamed levels.
