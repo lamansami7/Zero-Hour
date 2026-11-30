@@ -15,7 +15,7 @@ npm install
 npm run dev
 ```
 
-Open the local Vite URL printed in the terminal (normally `http://localhost:5173`). Keep the server running while you play. To create a production bundle, run `npm run build`; generated files go to `dist/`.
+Open the local Vite URL printed in the terminal (normally `http://localhost:5173`). Keep the server running while you play. Run `npm test` for the gameplay-rules test suite. To create a production bundle, run `npm run build`; generated files go to `dist/`.
 
 ## Controls
 
@@ -23,12 +23,13 @@ Open the local Vite URL printed in the terminal (normally `http://localhost:5173
 - **Mouse** — look; **Left mouse** — fire (hold for pulse fire); **Right mouse** — aim
 - **1 / 2 / 3** — switch weapons; **R** — recharge; **E** — interact; **F** — collect supplies; **G** — deploy sonic decoy
 - **Esc** — pause / resume
+- Controls can be remapped in **Settings → Key bindings**; click a binding, press its replacement, and the HUD hints update.
 
 ## Game systems
 
 - Three campaign chapters with persistent objective checkpoints and mission-complete screens
 - Training target drills and escalating Survival waves with score, elapsed time, and local best score
-- Three distinct fictional first-person weapons, damage/reload/recoil behavior, hostile awareness, squad alerting, search, retreat, and projectiles
+- Three distinct fictional first-person weapons, damage/reload/recoil behavior, line-of-sight awareness, squad alerts, search, cover-seeking retreat, and projectiles
 - Health, armor, stamina, collectible supply caches, difficulty selection, and recovery
 - Procedural city architecture, checkpoint and blacksite dressing, rain, wet road surfaces, emissive windows, real-time shadows, fog, and bloom on higher presets
 - Responsive tactical HUD with waypoint projection, interaction prompts, FPS/draw-call telemetry, pause/settings/credits screens, fullscreen, and motion-reduction setting
