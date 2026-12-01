@@ -1,6 +1,6 @@
 # SHADOW PROTOCOL: ZERO HOUR
 
-**Developer:** YAHYA IBRAHIM
+**Developer:** Amanuel Gebrezghi
 
 **Genre:** cinematic sci-fi first-person action shooter
 
