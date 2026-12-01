@@ -26,10 +26,14 @@
 - **Scene module** (`src/scene/scene.js`): Complete Three.js scene setup, procedural generation, rain system, quality presets.
 - **Input module** (`src/input/input.js`): Keyboard, mouse, pointer lock, settings integration.
 - **Game state module** (`src/game-state/game-state.js`): World state management, settings, save/load, game flow.
+  - Fixed `update(dt)` function for per-frame kick decay updates
 - **Player module** (`src/player/player.js`): Movement, camera, stamina, jump physics.
 - **HUD module** (`src/hud/hud.js`): DOM updates, UI state, waypoint, mission briefing.
 - **Combat module** (`src/combat/combat.js`): Shooting, reloading, hit detection, progression.
+- **Enemy module** (`src/enemies.js`): Enemy creation, AI behavior, management, update.
 - **Refactored main.js**: Orchestration layer using all modules.
+  - Fixed `combatUpdate(dt)` to use `updateEnemies` from enemies module
+  - Added shot life cleanup system
 - **UI/UX redesign**: Modern main menu, modular HUD, waypoint edge-detection, settings panel, accessibility.
 - **AI improvements**: State machine (patrol/search/attack/retreat), perception radii, coordinated awareness, proper hit detection.
 - **Performance optimizations**: Pixel ratio capping, quality presets (5 tiers), InstancedMesh, efficient rain, delta time clamping.

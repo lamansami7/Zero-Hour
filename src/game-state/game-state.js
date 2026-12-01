@@ -729,6 +729,11 @@ export function initGameState({ scene, renderer, camera, composer, bloomPass, ma
     toastTimer = setTimeout(() => el.classList.remove('show'), 2500);
   }
 
+  /* Per-frame update */
+  function update(dt) {
+    updateKickDecay(dt);
+  }
+
   /* Damage player */
   function damagePlayer(n) {
     if (world.mode === 'training') return;
@@ -779,6 +784,7 @@ export function initGameState({ scene, renderer, camera, composer, bloomPass, ma
     loadCheckpoint,
     resetSettings,
     updateKickDecay,
+    update,
     updateHUD,
     updateWaypoint,
     syncObjective,

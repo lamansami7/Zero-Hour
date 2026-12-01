@@ -6,7 +6,7 @@
 **Branch:** phase-1-critical-fixes  
 **Build:** `npm run build` ✅ passes  
 **Build output:** `dist/` generated successfully  
-**Git status:** Clean working tree, no changes pushed to GitHub
+**Git status:** Changes committed and pushed to `origin/phase-1-critical-fixes`
 
 ## 1. GIT SAFETY AND PROJECT PROTECTION
 
@@ -341,6 +341,12 @@ src/
 - Settings reset to defaults
 
 ## 11. FINAL REPORT
+
+### 11.1 bugs Found and Fixed (Phase 1 Critical Fixes)
+
+- **Bug 1**: `combatUpdate(dt)` in `src/main.js` referenced `combat.updateEnemies` and `combat.updateShots`, but `combat` was not imported from the module, causing a ReferenceError at runtime. Fixed by importing `updateEnemies` from `./enemies.js` and calling it directly, plus adding shot life cleanup logic.
+
+- **Bug 2**: `gameState.update(dt)` was called in the main game loop but `update` was not defined on the gameState object returned by `initGameState()`, causing a TypeError. Fixed by adding an `update(dt)` function to `src/game-state/game-state.js` that calls `updateKickDecay(dt)`, and adding it to the returned API.
 
 ### 11.1 Phase 4 Completion Status
 **✅ COMPLETE** — All Phase 4 objectives implemented and verified.
