@@ -19,21 +19,94 @@ import {
 import { MAGAZINE_SIZE, MAX_RESERVE, weaponAt } from "./weapons.js";
 import { MISSIONS, missionAt } from "./missions.js";
 import { GAME_STATES, deriveGameState, isPlaying } from "./game-state.js";
+import { createQuery } from "./dom.js";
+import {
+  focusableWithin,
+  initialFocus,
+  isFormControl,
+  nextFocusIndex,
+} from "./a11y.js";
+import { lookDelta, prefersTouch, stickAxes } from "./input.js";
+import { districtAt, enemyArchetypes, rainIntensity } from "./districts.js";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import "./style.css";
 
-const $ = (s) => document.querySelector(s);
+// Memoised lookups: the markup is static, so each selector is resolved once
+// instead of on every frame and every HUD update.
+const $ = createQuery(document);
 const canvas = $("#game");
+
+/** Announce a short message to assistive technology (not the visual HUD). */
+let lastAnnouncement = "";
+function announce(message) {
+  if (!message || message === lastAnnouncement) return;
+  lastAnnouncement = message;
+  const region = $("#sr-status");
+  if (region) region.textContent = message;
+}
+
+/**
+ * Input mode. Coarse-pointer devices get on-screen controls instead of
+ * pointer lock, and are detected once so every handler can branch cheaply.
+ */
+const touchMode = prefersTouch(
+  typeof window.matchMedia === "function"
+    ? window.matchMedia.bind(window)
+    : null,
+  "ontouchstart" in window,
+);
+const touch = {
+  move: { x: 0, y: 0 },
+  look: { x: 0, y: 0 },
+  sprintWish: false,
+};
 
 /** Request pointer lock, swallowing the promise rejection browsers raise
  *  during the post-Esc cooldown so it never surfaces as an unhandled error. */
 function lockPointer() {
+  if (touchMode) return;
   try {
     const result = canvas.requestPointerLock?.();
     if (result && typeof result.catch === "function") result.catch(() => {});
   } catch {}
+}
+
+/* --- Modal focus management ------------------------------------------- */
+
+let lastFocusedBeforePanel = null;
+
+function openPanel(panel) {
+  if (!panel) return;
+  if (!panel.classList.contains("open"))
+    lastFocusedBeforePanel = document.activeElement;
+  panel.classList.add("open");
+  panel.setAttribute("aria-hidden", "false");
+  const target = initialFocus(panel);
+  if (target && typeof target.focus === "function") target.focus();
+}
+
+function closePanel(panel) {
+  if (!panel) return;
+  panel.classList.remove("open");
+  panel.setAttribute("aria-hidden", "true");
+  const previous = lastFocusedBeforePanel;
+  lastFocusedBeforePanel = null;
+  if (previous && typeof previous.focus === "function") previous.focus();
+}
+
+function panelIsOpen(panel) {
+  return Boolean(panel && panel.classList.contains("open"));
+}
+
+/** The dialog that currently owns keyboard focus, if any. */
+function activeModal() {
+  for (const panel of [$("#settings-panel"), $("#credits-panel")])
+    if (panelIsOpen(panel)) return panel;
+  for (const layer of [$("#pause"), $("#mission-complete"), $("#death")])
+    if (layer && !layer.classList.contains("hidden")) return layer;
+  return null;
 }
 
 /** Reusable scratch objects for the per-frame update paths. */
@@ -546,6 +619,88 @@ for (let i = 0; i < 24; i++) {
   );
 }
 
+// Chapter landmarks. Each chapter gets one set piece built at startup and
+// toggled when the mission begins, so chapters read differently without
+// rebuilding (and risking) the shared corridor geometry.
+const landmarks = {};
+function buildLandmarks() {
+  // Down: a municipal relay mast ringed with signal hoops.
+  const relay = new THREE.Group();
+  relay.position.set(-4.95, 0, -27);
+  addBox(relay, mats.dark, 0, 3.2, 0, 0.32, 6.4, 0.32);
+  for (let i = 0; i < 3; i++) {
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(1.15 - i * 0.24, 0.045, 8, 28),
+      mats.blue,
+    );
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = 3.34 + i * 1.12;
+    relay.add(ring);
+  }
+  const dish = new THREE.Mesh(
+    new THREE.SphereGeometry(0.92, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2),
+    mats.steel,
+  );
+  dish.rotation.x = Math.PI * 0.78;
+  dish.position.set(0, 6.15, 0);
+  relay.add(dish);
+  addLight(0x62d5e5, 2.2, 10, -4.4, 5.4, -27);
+  landmarks.relay = relay;
+
+  // Checkpoint: stacked freight containers under a floodlight.
+  const checkpoint = new THREE.Group();
+  checkpoint.position.set(4.95, 0, -50);
+  for (let i = 0; i < 3; i++)
+    addBox(
+      checkpoint,
+      i === 1 ? mats.orange : mats.steel,
+      (i % 2) * 0.55,
+      0.85 + i * 1.72,
+      0,
+      3.4,
+      1.6,
+      5.2,
+    );
+  addBox(checkpoint, mats.dark, 0, 5.1, -1.6, 0.18, 1.4, 0.18);
+  addBox(checkpoint, mats.orange, 0, 5.75, -1.6, 0.7, 0.22, 0.5, false);
+  addLight(0xff9a6b, 2.6, 12, 4.2, 5.4, -50);
+  landmarks.checkpoint = checkpoint;
+
+  // Blacksite: a buried core housing with a vertical containment beam.
+  const core = new THREE.Group();
+  core.position.set(4.7, 0, -70);
+  addBox(core, mats.dark, 0, 1.5, 0, 3.2, 3, 3.2);
+  addBox(core, mats.steel, 0, 3.06, 0, 3.5, 0.18, 3.5);
+  const beam = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.12, 0.12, 9, 8, 1, true),
+    mats.blue,
+  );
+  beam.position.y = 7.6;
+  core.add(beam);
+  for (let i = 0; i < 4; i++) {
+    const plate = addBox(
+      core,
+      mats.blue,
+      Math.cos((i / 4) * Math.PI * 2) * 1.2,
+      1.5,
+      Math.sin((i / 4) * Math.PI * 2) * 1.2,
+      0.5,
+      2.2,
+      0.08,
+      false,
+    );
+    plate.rotation.y = (i / 4) * Math.PI * 2;
+  }
+  addLight(0x9aabff, 2.8, 14, 4, 6, -70);
+  landmarks.core = core;
+
+  for (const group of Object.values(landmarks)) {
+    group.visible = false;
+    scene.add(group);
+  }
+}
+buildLandmarks();
+
 // Rain streak field: animated local rain is cheap and remains visible at all presets.
 const rainCount = 900,
   rainPositions = new Float32Array(rainCount * 3);
@@ -671,11 +826,14 @@ function createBeacon() {
   scene.add(g);
   objectiveMarker = g;
 }
-function makeEnemy(x, z, training = false) {
+function makeEnemy(x, z, training = false, archetype = null) {
   const g = new THREE.Group();
   g.position.set(x, 0, z);
   scene.add(g);
-  const kind = world.enemies.length % 3,
+  const kind =
+      Number.isInteger(archetype) && archetype >= 0 && archetype <= 2
+        ? archetype
+        : world.enemies.length % 3,
     legs = [];
   const torso = addBox(g, mats.robot, 0, 1.25, 0, 0.82, 1.05, 0.45);
   addBox(g, mats.robotLight, 0, 1.98, 0, 0.54, 0.55, 0.48);
@@ -801,8 +959,11 @@ function syncObjective() {
     m.objectives[world.stage] || "Mission complete";
   $("#objective-kicker").textContent =
     `PRIMARY OBJECTIVE // 0${world.stage + 1}`;
-  $("#objective-distance").textContent = "SIGNAL ACQUIRED";
+  // Route through the HUD cache so updateWaypoint's writes stay in sync.
+  setHudText("#objective-distance", "SIGNAL ACQUIRED");
   createBeacon();
+  if (world.mode === "campaign")
+    announce(`Objective ${world.stage + 1}: ${m.objectives[world.stage]}`);
 }
 let bannerTimer;
 function showMissionBanner(title, story, kicker = "NOVA-7 // FIELD BRIEF") {
@@ -822,6 +983,9 @@ function showMissionBanner(title, story, kicker = "NOVA-7 // FIELD BRIEF") {
     el.style.opacity = "0";
   }, 5200);
 }
+// Last written waypoint styling, so unchanged frames skip style writes.
+const waypointStyle = { left: "", top: "", rotation: "" };
+
 function updateWaypoint() {
   const el = $("#waypoint"),
     prompt = $("#interact-prompt");
@@ -834,15 +998,19 @@ function updateWaypoint() {
     }))
     .sort((a, b) => a.d - b.d)[0];
   const objectiveDistance = objectiveMarker
-    ? camera.position.distanceTo(
-        objectiveMarker.getWorldPosition(new THREE.Vector3()),
-      )
+    ? camera.position.distanceTo(objectiveMarker.getWorldPosition(tmpVecC))
     : Infinity;
   if (cache && cache.d < 2.4) {
-    prompt.textContent = "PRESS F // FIELD CACHE";
+    setHudText(
+      "#interact-prompt",
+      `PRESS ${codeLabel(bindings.loot)} // FIELD CACHE`,
+    );
     prompt.classList.remove("hidden");
   } else if (world.mode === "campaign" && objectiveDistance < 3.1) {
-    prompt.textContent = "PRESS E // ACCESS RELAY";
+    setHudText(
+      "#interact-prompt",
+      `PRESS ${codeLabel(bindings.interact)} // ACCESS RELAY`,
+    );
     prompt.classList.remove("hidden");
   } else prompt.classList.add("hidden");
   if (
@@ -854,14 +1022,18 @@ function updateWaypoint() {
     return;
   }
   el.classList.remove("hidden");
-  $("#waypoint-distance").textContent =
+  setHudText(
+    "#waypoint-distance",
     objectiveDistance < 3.1
       ? `PRESS ${codeLabel(bindings.interact)}`
-      : `${Math.round(objectiveDistance)} M`;
-  $("#objective-distance").textContent =
+      : `${Math.round(objectiveDistance)} M`,
+  );
+  setHudText(
+    "#objective-distance",
     objectiveDistance < 3.1
       ? `IN RANGE // PRESS ${codeLabel(bindings.interact)}`
-      : `SIGNAL // ${Math.round(objectiveDistance)} M`;
+      : `SIGNAL // ${Math.round(objectiveDistance)} M`,
+  );
   const p = objectiveMarker.getWorldPosition(tmpVecA).project(camera),
     w = innerWidth,
     h = innerHeight;
@@ -875,20 +1047,36 @@ function updateWaypoint() {
   const px = (nx * 0.5 + 0.5) * w,
     py = (ny * 0.5 + 0.5) * h,
     inside = !behind && px > 55 && px < w - 55 && py > 55 && py < h - 55;
-  el.style.left = `${inside ? px : THREE.MathUtils.clamp(px, 42, w - 42)}px`;
-  el.style.top = `${inside ? py : THREE.MathUtils.clamp(py, 60, h - 60)}px`;
+  // Only touch the style object when the rounded position actually moves.
+  const left = `${Math.round(inside ? px : THREE.MathUtils.clamp(px, 42, w - 42))}px`;
+  const top = `${Math.round(inside ? py : THREE.MathUtils.clamp(py, 60, h - 60))}px`;
+  if (left !== waypointStyle.left) {
+    waypointStyle.left = left;
+    el.style.left = left;
+  }
+  if (top !== waypointStyle.top) {
+    waypointStyle.top = top;
+    el.style.top = top;
+  }
   const arrow = $("#waypoint-arrow");
-  arrow.textContent = inside ? "⌖" : "▲";
-  arrow.style.transform = inside
+  setHudText("#waypoint-arrow", inside ? "⌖" : "▲");
+  const rotation = inside
     ? ""
-    : "rotate(" + Math.atan2(px - w / 2, -(py - h / 2)) + "rad)";
+    : `rotate(${Math.atan2(px - w / 2, -(py - h / 2)).toFixed(3)}rad)`;
+  if (rotation !== waypointStyle.rotation) {
+    waypointStyle.rotation = rotation;
+    arrow.style.transform = rotation;
+  }
 }
 function populateEnemies(count = 4) {
   clearEnemies();
+  // The chapter's archetype mix decides which sentinels spawn, so a
+  // blacksite stage fields marksmen while downtown sends scouts.
+  const archetypes = enemyArchetypes(districtAt(world.mission), count);
   for (let i = 0; i < count; i++) {
     const z = -18 - i * 7 - Math.random() * 5,
       x = (Math.random() > 0.5 ? 1 : -1) * (1.55 + Math.random() * 2.25);
-    makeEnemy(x, z, world.mode === "training");
+    makeEnemy(x, z, world.mode === "training", archetypes[i]);
   }
 }
 function begin(mode = "campaign", mission = world.mission, resumeStage = 0) {
@@ -917,6 +1105,13 @@ function begin(mode = "campaign", mission = world.mission, resumeStage = 0) {
   scene.fog.density = mood.density;
   moon.color.setHex(mood.light);
   hemiLight.color.setHex(mood.light);
+
+  // Chapter identity: landmark set piece, weather density and accent.
+  const district = districtAt(world.mission);
+  for (const [key, group] of Object.entries(landmarks))
+    group.visible = mode === "campaign" && key === district.landmark;
+  rain.material.opacity = rainIntensity(district);
+  rain.material.size = district.rainSize;
   applyQuality();
   world.active = true;
   world.player = {
@@ -954,6 +1149,10 @@ function begin(mode = "campaign", mission = world.mission, resumeStage = 0) {
   camera.rotation.set(0, 0, 0);
   $("#menu").classList.add("hidden");
   $("#hud").classList.remove("hidden");
+  // Move focus off the menu button that was just hidden, so subsequent
+  // key presses go to the game rather than to a stale control.
+  if (document.activeElement && document.activeElement.blur)
+    document.activeElement.blur();
   $("#pause").classList.add("hidden");
   $("#death").classList.add("hidden");
   $("#mission-complete").classList.add("hidden");
@@ -987,12 +1186,23 @@ function begin(mode = "campaign", mission = world.mission, resumeStage = 0) {
   updateHUD();
   startAudio();
   lockPointer();
+  syncTouchLayer();
+  announce(
+    mode === "campaign"
+      ? `${district.label}. ${missionAt(world.mission).objectives[world.stage] ?? ""}`
+      : `${mode === "training" ? "Training simulation" : "Survival protocol"} started.`,
+  );
   if (mode === "campaign") saveGame();
 }
 function stopGame() {
   world.active = false;
   world.firing = false;
   world.aim = false;
+  touch.move.x = 0;
+  touch.move.y = 0;
+  touch.look.x = 0;
+  touch.look.y = 0;
+  syncTouchLayer();
   weaponRigs.forEach((r) => (r.visible = false));
   $("#training-card").classList.add("hidden");
   document.exitPointerLock?.();
@@ -1001,6 +1211,8 @@ function stopGame() {
   $("#pause").classList.add("hidden");
   $("#mission-complete").classList.add("hidden");
   $("#death").classList.add("hidden");
+  refreshMenuProgress();
+  announce("Returned to the main menu.");
 }
 function pauseGame() {
   if (
@@ -1131,20 +1343,41 @@ window.addEventListener("keydown", (e) => {
     e.stopImmediatePropagation();
     return;
   }
+  // Keep Tab inside the open dialog so focus cannot wander behind it.
+  if (e.code === "Tab") {
+    const modal = activeModal();
+    if (modal) {
+      const list = focusableWithin(modal);
+      if (list.length) {
+        const current = list.indexOf(document.activeElement);
+        const next = list[nextFocusIndex(current, list.length, e.shiftKey)];
+        e.preventDefault();
+        next?.focus?.();
+        return;
+      }
+    }
+  }
+  // A focused slider, select or button must handle its own keys: arrow
+  // keys adjust a range input, Space activates a button. Hijacking them
+  // here made the settings screen unusable from the keyboard.
+  const onControl = isFormControl(e.target);
   keys[e.code] = true;
   if (e.code === bindings.jump && !e.repeat) world.jumpQueued = true;
   if (
-    Object.values(bindings).includes(e.code) ||
-    ["ArrowUp", "ArrowDown"].includes(e.code)
+    !onControl &&
+    (Object.values(bindings).includes(e.code) ||
+      ["ArrowUp", "ArrowDown"].includes(e.code))
   )
     e.preventDefault();
   if (e.code === "Escape") {
-    if ($("#settings-panel").classList.contains("open")) {
-      $("#settings-panel").classList.remove("open");
+    if (panelIsOpen($("#settings-panel"))) {
+      closePanel($("#settings-panel"));
+      bindingCapture = null;
+      refreshBindings();
       return;
     }
-    if ($("#credits-panel").classList.contains("open")) {
-      $("#credits-panel").classList.remove("open");
+    if (panelIsOpen($("#credits-panel"))) {
+      closePanel($("#credits-panel"));
       return;
     }
     if (world.active) {
@@ -1154,13 +1387,18 @@ window.addEventListener("keydown", (e) => {
   }
   const state = currentGameState();
   const panelsOpen =
-    $("#settings-panel").classList.contains("open") ||
-    $("#credits-panel").classList.contains("open");
-  if (e.code === "Enter" && state === GAME_STATES.MENU && !panelsOpen)
+    panelIsOpen($("#settings-panel")) || panelIsOpen($("#credits-panel"));
+  if (
+    e.code === "Enter" &&
+    state === GAME_STATES.MENU &&
+    !panelsOpen &&
+    !onControl
+  )
     begin("campaign");
   // Gameplay actions only fire while actively playing — never behind the
-  // pause, death, or mission-complete overlays.
-  if (state === GAME_STATES.PLAYING) {
+  // pause, death, or mission-complete overlays, and never while a dialog
+  // control has focus.
+  if (state === GAME_STATES.PLAYING && !onControl) {
     if (e.code === bindings.reload) reload();
     if (e.code === bindings.interact) interact();
     if (e.code === bindings.decoy) decoy();
@@ -1172,7 +1410,7 @@ window.addEventListener("keydown", (e) => {
 });
 window.addEventListener("keyup", (e) => (keys[e.code] = false));
 canvas.addEventListener("mousedown", (e) => {
-  if (!world.active) return;
+  if (!world.active || touchMode) return;
   if (document.pointerLockElement !== canvas) {
     lockPointer();
     return;
@@ -1463,10 +1701,18 @@ function persistSettings() {
   saveSettingsData(storage, data);
 }
 function loadSettings() {
-  const settings = normalizeSettings(
-    loadSettingsData(storage),
-    defaultBindings,
-  );
+  const stored = loadSettingsData(storage);
+  const settings = normalizeSettings(stored, defaultBindings);
+  // First run: honour the operating system's motion preference instead of
+  // defaulting to full bob/sprint FOV motion.
+  if (!stored) {
+    try {
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+        settings.reduceMotion = true;
+    } catch {
+      // A browser without matchMedia keeps the default.
+    }
+  }
   $("#sensitivity").value = settings.sensitivity;
   $("#volume").value = settings.volume;
   $("#quality").value = settings.quality;
@@ -1523,13 +1769,30 @@ $("#fullscreen-toggle").addEventListener("change", (e) => {
 document.addEventListener("fullscreenchange", () => {
   $("#fullscreen-toggle").checked = !!document.fullscreenElement;
 });
+
+/**
+ * Show the saved chapter on the menu so a returning player can tell at a
+ * glance that progress exists (previously the save was invisible until
+ * they pressed BEGIN CAMPAIGN).
+ */
+function refreshMenuProgress() {
+  const el = $("#menu-progress");
+  if (!el) return;
+  const checkpoint = loadCheckpointData(storage);
+  const hasProgress = checkpoint.mission > 0 || checkpoint.stage > 0;
+  el.textContent = hasProgress
+    ? `BUILD 1.2.0 // CHAPTER ${String(checkpoint.mission + 1).padStart(2, "0")} · STAGE ${checkpoint.stage + 1}`
+    : "BUILD 1.2.0 // NO SAVE DATA";
+}
+
 loadSettings();
+refreshMenuProgress();
 function fire() {
   const p = world.player,
     weapon = weaponAt(p.weapon);
   if (!world.active || world.reloading > 0 || world.fireCooldown > 0) return;
   if (p.ammo < weapon.cost) {
-    toast("ENERGY CELL EMPTY // PRESS R");
+    toast(`ENERGY CELL EMPTY // PRESS ${codeLabel(bindings.reload)}`);
     world.firing = false;
     return;
   }
@@ -1723,6 +1986,11 @@ function advanceStage() {
       `${world.score} SIGNAL POINTS // OPERATOR EXFILTRATED`;
     $("#mission-complete").classList.remove("hidden");
     document.exitPointerLock?.();
+    announce(
+      world.mission >= 2
+        ? "Campaign complete. Mission accomplished."
+        : `Mission accomplished: ${missionAt(world.mission).name}.`,
+    );
     saveCheckpointData(
       storage,
       world.mission < 2
@@ -1826,18 +2094,20 @@ $("#retry").onclick = () =>
 $("#return-menu").onclick = stopGame;
 $("#return-menu-complete").onclick = stopGame;
 $("#return-menu-death").onclick = stopGame;
-$("#settings-open").onclick = () => $("#settings-panel").classList.add("open");
-$("#pause-settings").onclick = () => $("#settings-panel").classList.add("open");
+$("#settings-open").onclick = () => openPanel($("#settings-panel"));
+$("#pause-settings").onclick = () => openPanel($("#settings-panel"));
 $("#settings-close").onclick = () => {
-  $("#settings-panel").classList.remove("open");
+  closePanel($("#settings-panel"));
   bindingCapture = null;
   refreshBindings();
 };
-$("#credits-open").onclick = () => $("#credits-panel").classList.add("open");
-$("#credits-close").onclick = () =>
-  $("#credits-panel").classList.remove("open");
+$("#credits-open").onclick = () => openPanel($("#credits-panel"));
+$("#credits-close").onclick = () => closePanel($("#credits-panel"));
 $("#exit-game").onclick = () => {
-  window.alert("This browser build runs in a tab. Close the tab to exit.");
+  // A web page cannot close a tab it did not open; explain instead of
+  // throwing up a blocking alert dialog.
+  toast("WEB BUILD // CLOSE THIS TAB TO EXIT");
+  announce("This browser build runs in a tab. Close the tab to exit.");
 };
 document.querySelectorAll("[data-mode]").forEach(
   (b) =>
@@ -2052,6 +2322,9 @@ function damagePlayer(n) {
   $("#hud").classList.add("damaged");
   setTimeout(() => $("#hud").classList.remove("damaged"), 200);
   sound("hit");
+  // Announce only meaningful thresholds so the live region is not chatty.
+  if (p.health <= 0) announce("Operator down.");
+  else if (p.health <= 25) announce(`Critical: ${Math.ceil(p.health)} health.`);
   if (p.health <= 0) {
     let best = 0;
     if (world.mode === "survival") {
@@ -2076,8 +2349,18 @@ function updatePlayer(dt) {
   if (isDown("backward")) wish.sub(fwd);
   if (isDown("right")) wish.add(right);
   if (isDown("left")) wish.sub(right);
+  if (touchMode) {
+    // Analog stick: push past the outer ring to sprint.
+    const axes = stickAxes(touch.move.x, touch.move.y);
+    touch.sprintWish = Math.hypot(touch.move.x, touch.move.y) > 0.92;
+    if (axes.forward) wish.addScaledVector(fwd, axes.forward);
+    if (axes.strafe) wish.addScaledVector(right, axes.strafe);
+  }
   if (wish.lengthSq()) wish.normalize();
-  const sprint = isDown("sprint") && p.stamina > 0 && wish.lengthSq() > 0;
+  const sprint =
+    (isDown("sprint") || (touchMode && touch.sprintWish)) &&
+    p.stamina > 0 &&
+    wish.lengthSq() > 0;
   world.crouch = isDown("crouch");
   const speed = moveSpeed({ crouching: world.crouch, sprinting: sprint });
   if (wish.lengthSq() > 0) {
@@ -2148,6 +2431,106 @@ function updateRain(dt) {
   }
   a.needsUpdate = true;
 }
+/* --- On-screen (touch) controls --------------------------------------- */
+
+/**
+ * Wire a thumbstick surface to a {x, y} target in -1..1 screen space.
+ * Pointer capture keeps the stick tracking a finger that slides off the
+ * ring, which is what players expect from mobile shooters.
+ */
+function bindStick(element, target) {
+  if (!element) return;
+  const knob = element.querySelector("i");
+  let pointerId = null;
+
+  const apply = (event) => {
+    const rect = element.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const x = (event.clientX - (rect.left + rect.width / 2)) / (rect.width / 2);
+    const y =
+      (event.clientY - (rect.top + rect.height / 2)) / (rect.height / 2);
+    const length = Math.hypot(x, y) || 1;
+    const scale = length > 1 ? 1 / length : 1;
+    target.x = x;
+    target.y = y;
+    if (knob)
+      knob.style.transform = `translate(${(x * scale * 30).toFixed(1)}px, ${(y * scale * 30).toFixed(1)}px)`;
+  };
+
+  const reset = () => {
+    pointerId = null;
+    target.x = 0;
+    target.y = 0;
+    if (knob) knob.style.transform = "";
+  };
+
+  element.addEventListener("pointerdown", (event) => {
+    pointerId = event.pointerId;
+    element.setPointerCapture?.(event.pointerId);
+    apply(event);
+    event.preventDefault();
+  });
+  element.addEventListener("pointermove", (event) => {
+    if (event.pointerId !== pointerId) return;
+    apply(event);
+    event.preventDefault();
+  });
+  for (const type of ["pointerup", "pointercancel", "pointerleave"])
+    element.addEventListener(type, (event) => {
+      if (pointerId === null || event.pointerId === pointerId) reset();
+    });
+}
+
+/** Attach the action buttons. Each maps onto the same code path as a key. */
+function bindTouchButton(selector, onDown, onUp) {
+  const button = $(selector);
+  if (!button) return;
+  button.addEventListener("pointerdown", (event) => {
+    event.preventDefault();
+    onDown?.();
+  });
+  for (const type of ["pointerup", "pointercancel", "pointerleave"])
+    button.addEventListener(type, () => onUp?.());
+}
+
+function setupTouchControls() {
+  if (!touchMode) return;
+  bindStick($("#touch-move"), touch.move);
+  bindStick($("#touch-look"), touch.look);
+  bindTouchButton(
+    "#touch-fire",
+    () => {
+      if (!isPlaying(currentGameState())) return;
+      world.firing = true;
+      fire();
+    },
+    () => {
+      world.firing = false;
+    },
+  );
+  bindTouchButton("#touch-aim", () => {
+    if (isPlaying(currentGameState())) world.aim = !world.aim;
+  });
+  bindTouchButton("#touch-reload", () => {
+    if (isPlaying(currentGameState())) reload();
+  });
+  bindTouchButton("#touch-interact", () => {
+    if (isPlaying(currentGameState())) interact();
+  });
+  bindTouchButton("#touch-jump", () => {
+    if (isPlaying(currentGameState())) world.jumpQueued = true;
+  });
+}
+
+/** Show the touch layer only while a coarse-pointer player is in a run. */
+function syncTouchLayer() {
+  const layer = $("#touch-controls");
+  if (!layer) return;
+  layer.classList.toggle("hidden", !(touchMode && world.active));
+}
+
+setupTouchControls();
+
 let fpsFrames = 0,
   fpsStamp = performance.now();
 const clock = new THREE.Clock();
@@ -2203,6 +2586,21 @@ function animate() {
       world.reloading -= dt;
       if (world.reloading <= 0) finishReload();
     }
+    if (touchMode) {
+      const delta = lookDelta(
+        touch.look.x,
+        touch.look.y,
+        Number($("#sensitivity").value),
+        dt,
+      );
+      if (delta.yaw) world.yaw += delta.yaw;
+      if (delta.pitch)
+        world.pitch = THREE.MathUtils.clamp(
+          world.pitch + delta.pitch,
+          -1.35,
+          1.35,
+        );
+    }
     updatePlayer(dt);
     updateEnemies(dt);
     updateShots(dt);
@@ -2221,8 +2619,24 @@ function animate() {
   }
   if (postFX) composer.render();
   else renderer.render(scene, camera);
+  // Drop the boot overlay once a real frame has been presented, so the
+  // player never sees the menu on top of a half-built scene.
+  if (!bootFrameShown) {
+    bootFrameShown = true;
+    $("#loading")?.classList.add("hidden");
+  }
 }
+let bootFrameShown = false;
 animate();
+// Safety net: a machine that never produces a frame (or a script error that
+// happens before the loop starts) must not leave the boot overlay on screen
+// forever. After eight seconds the overlay steps aside so the player can at
+// least see the menu and any error message the browser logged.
+setTimeout(() => {
+  if (bootFrameShown) return;
+  const overlay = $("#loading");
+  if (overlay) overlay.classList.add("hidden");
+}, 8000);
 window.addEventListener("resize", () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();

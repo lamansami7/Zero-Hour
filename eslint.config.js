@@ -63,7 +63,12 @@ export default [
     ignores: ["dist/**", "node_modules/**"],
   },
   {
-    files: ["src/**/*.js", "vite.config.js", "eslint.config.js"],
+    files: [
+      "src/**/*.js",
+      "scripts/**/*.mjs",
+      "vite.config.js",
+      "eslint.config.js",
+    ],
     languageOptions: {
       ecmaVersion: 2024,
       sourceType: "module",

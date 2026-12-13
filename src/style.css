@@ -304,9 +304,6 @@ kbd {
   font: 8px var(--mono);
   letter-spacing: 1px;
 }
-.menu-bottom:last-child {
-  display: none;
-}
 .menu-overlay {
   position: absolute;
   inset: 0;
@@ -1237,4 +1234,174 @@ input:focus-visible,
 select:focus-visible {
   outline: 2px solid var(--cyan);
   outline-offset: 2px;
+}
+
+/* Visually hidden but announced by screen readers. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Boot overlay: shown by the markup itself, hidden after the first frame. */
+.loading {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 14px;
+  background: #05090d;
+  color: #dcebec;
+  font: 11px var(--mono);
+  letter-spacing: 3px;
+}
+.loading.hidden {
+  display: none;
+}
+.load-word {
+  font-size: 14px;
+  letter-spacing: 5px;
+}
+.load-word span {
+  color: var(--cyan);
+}
+.load-bar {
+  width: 190px;
+  height: 2px;
+  background: rgba(103, 212, 232, 0.18);
+  overflow: hidden;
+}
+.load-bar i {
+  display: block;
+  width: 40%;
+  height: 100%;
+  background: var(--cyan);
+  animation: loadSlide 1.1s ease-in-out infinite;
+}
+.loading small {
+  color: #6f8b93;
+  letter-spacing: 2px;
+}
+@keyframes loadSlide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(350%);
+  }
+}
+
+/* Touch controls. Hidden by default; enabled for coarse pointers or when
+   the player turns them on in Settings. */
+.touch-controls {
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  touch-action: none;
+}
+.touch-controls.hidden {
+  display: none;
+}
+.touch-stick {
+  position: absolute;
+  bottom: 26px;
+  left: 26px;
+  width: 118px;
+  height: 118px;
+  border-radius: 50%;
+  border: 1px solid rgba(116, 204, 220, 0.4);
+  background: rgba(8, 20, 26, 0.42);
+  pointer-events: auto;
+  touch-action: none;
+}
+.touch-stick i {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 46px;
+  height: 46px;
+  margin: -23px 0 0 -23px;
+  border-radius: 50%;
+  background: rgba(103, 212, 232, 0.5);
+  border: 1px solid rgba(180, 240, 248, 0.7);
+}
+.touch-stick.touch-look {
+  left: auto;
+  right: 26px;
+  border-color: rgba(241, 138, 87, 0.4);
+}
+.touch-stick.touch-look i {
+  background: rgba(241, 138, 87, 0.45);
+  border-color: rgba(255, 200, 170, 0.7);
+}
+.touch-actions {
+  position: absolute;
+  right: 24px;
+  bottom: 168px;
+  display: grid;
+  gap: 8px;
+  justify-items: end;
+  pointer-events: auto;
+}
+.touch-actions button {
+  min-width: 92px;
+  min-height: 46px;
+  padding: 10px 14px;
+  font: 700 11px var(--mono);
+  letter-spacing: 2px;
+  color: #dff4f6;
+  background: rgba(12, 28, 34, 0.72);
+  border: 1px solid rgba(116, 204, 220, 0.45);
+  border-radius: 8px;
+}
+.touch-actions button:active {
+  background: rgba(103, 212, 232, 0.35);
+}
+
+@media (max-width: 760px) {
+  .touch-stick {
+    width: 98px;
+    height: 98px;
+    bottom: 18px;
+    left: 18px;
+  }
+  .touch-stick.touch-look {
+    left: auto;
+    right: 18px;
+  }
+  .touch-actions {
+    right: 16px;
+    bottom: 132px;
+  }
+  .touch-actions button {
+    min-width: 78px;
+    min-height: 42px;
+  }
+}
+
+/* Respect the operating system's motion preference. The in-game
+   "reduce camera motion" toggle still applies on top of this. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+  .load-bar i {
+    animation: none;
+    width: 100%;
+  }
 }
