@@ -151,3 +151,31 @@ briefIn`) + `src/main.js` (`showMissionBanner`).
 4. Reduce per-frame allocations and DOM churn (finding 12).
 5. Accessibility pass (finding 17) and documentation (README/CONTRIBUTING/
    SECURITY).
+
+## Status after the 1.2.0 quality pass
+
+Every finding above was either fixed or consciously deferred. This table
+records which, so the audit stays useful instead of becoming stale.
+
+| #   | Finding                                     | Status                                                                                          |
+| --- | ------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| 1   | Mission banner never hid                    | Fixed (animation cleared before hiding)                                                         |
+| 2   | `main.js` too large to maintain             | Partly fixed: rules/data extracted into 8 modules; renderer code remains by design              |
+| 3   | Input fired while paused/dead/overlays open | Fixed (state + control-focus gating)                                                            |
+| 4   | `Enter` started campaign behind panels      | Fixed                                                                                           |
+| 5   | Unvalidated saved settings                  | Fixed (`normalizeSettings`)                                                                     |
+| 6   | Unguarded `localStorage`                    | Fixed (failure-safe storage module)                                                             |
+| 7   | Fullscreen rejection unhandled              | Fixed                                                                                           |
+| 8   | Pause/restart left firing/aim stuck         | Fixed                                                                                           |
+| 9   | Prompts ignored remapped keys               | Fixed, including cache/relay prompts and the reload toast                                       |
+| 10  | Permanently hidden menu footer              | Fixed (dead rule removed)                                                                       |
+| 11  | Dead loading markup/CSS                     | Now a real boot overlay with a timeout fallback                                                 |
+| 12  | Per-frame allocations and DOM churn         | Fixed; see `docs/PERFORMANCE.md`                                                                |
+| 13  | Shadow-quality toggle did nothing           | Fixed (material recompile)                                                                      |
+| 14  | No lint/format/CI                           | Fixed                                                                                           |
+| 15  | Thin test suite                             | 7 → 71 tests                                                                                    |
+| 16  | Chapters reused one route                   | Mitigated: landmark set piece, enemy archetypes and weather per chapter; geometry still shared  |
+| 17  | Accessibility gaps                          | Focus trap, live region, focus rings, contrast audit, reduced motion, keyboard-operable sliders |
+| 18  | No touch input                              | On-screen sticks and action buttons added                                                       |
+| 19  | No `LICENSE`                                | **Open — needs the author's decision**                                                          |
+| 20  | No screenshots / no GPU profiling           | **Open — cannot be produced in this environment**                                               |

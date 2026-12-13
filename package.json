@@ -1,6 +1,6 @@
 {
   "name": "shadow-protocol-zero-hour",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -10,6 +10,9 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "audit:perf": "node scripts/perf-audit.mjs",
+    "audit:contrast": "node scripts/contrast-audit.mjs",
+    "verify": "npm test && npm run lint && npm run format:check && npm run audit:contrast && npm run build",
     "preview": "vite preview --host 0.0.0.0"
   },
   "dependencies": {
