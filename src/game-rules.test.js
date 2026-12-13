@@ -65,3 +65,22 @@ test('interaction range and checkpoint data are validated', () => {
   assert.deepEqual(normalizeCheckpoint({ mission: 3, stage: 1 }), { mission: 0, stage: 0 });
   assert.deepEqual(normalizeCheckpoint({ mission: 0 }), { mission: 0, stage: 0 });
 });
+
+test('range checks reject negative and non-finite distances', () => {
+  assert.equal(isInRange(0, 0), true);
+  assert.equal(isInRange(-0.1, 1), false);
+  assert.equal(isInRange(Number.NaN, 1), false);
+  assert.equal(isInRange(Number.POSITIVE_INFINITY, 10), false);
+});
+
+test('stamina recovery ignores negative elapsed time and remains bounded', () => {
+  assert.equal(recoverStamina(50, -5, false), 50);
+  assert.equal(recoverStamina(120, 1, false), 100);
+  assert.equal(recoverStamina(-10, 1, true), 0);
+});
+
+test('checkpoint validation rejects invalid mission and stage values', () => {
+  assert.deepEqual(normalizeCheckpoint({ mission: -1, stage: 0 }), { mission: 0, stage: 0 });
+  assert.deepEqual(normalizeCheckpoint({ mission: 1, stage: 3 }), { mission: 0, stage: 0 });
+  assert.deepEqual(normalizeCheckpoint({ mission: 1.5, stage: 0 }), { mission: 0, stage: 0 });
+});
