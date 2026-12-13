@@ -18,6 +18,16 @@
       ></canvas>
       <div class="grain" aria-hidden="true"></div>
       <div class="vignette" aria-hidden="true"></div>
+      <!-- Screen-reader announcements for objectives, damage state and mode
+           changes. Visually hidden; kept out of the HUD so it is announced
+           once per change instead of every frame. -->
+      <div
+        id="sr-status"
+        class="sr-only"
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+      ></div>
       <div id="menu" class="screen">
         <div class="topline">
           <span class="brand-mark">S / P</span
@@ -48,13 +58,13 @@
               <span>04</span> SYSTEM SETTINGS <b>＋</b>
             </button>
             <button id="credits-open"><span>05</span> CREDITS <b>＋</b></button>
-            <button id="exit-game">
-              <span>06</span> EXIT TO DESKTOP <b>↗</b>
-            </button>
+            <button id="exit-game"><span>06</span> END SESSION <b>↗</b></button>
           </nav>
           <div class="menu-foot">
             <span>PRESS <kbd>ENTER</kbd> TO DEPLOY</span
-            ><span>BUILD 1.1.0 &nbsp; / &nbsp; FIELD READY</span>
+            ><span id="menu-progress"
+              >BUILD 1.2.0 &nbsp; / &nbsp; NO SAVE DATA</span
+            >
           </div>
         </main>
         <aside class="briefing">
@@ -74,13 +84,20 @@
           ><span>U.C.T. 2097.11.08 &nbsp; 03:17:42</span>
         </div>
       </div>
-      <div class="menu-overlay" id="settings-panel">
+      <div
+        class="menu-overlay"
+        id="settings-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="settings-heading"
+        aria-hidden="true"
+      >
         <div class="settings-card">
           <div class="panel-top">
             <span>FIELD CONFIGURATION</span
             ><button id="settings-close" aria-label="Close settings">×</button>
           </div>
-          <h2>System settings</h2>
+          <h2 id="settings-heading">System settings</h2>
           <label
             >LOOK SENSITIVITY
             <input
@@ -144,13 +161,20 @@
           </p>
         </div>
       </div>
-      <div class="menu-overlay" id="credits-panel">
+      <div
+        class="menu-overlay"
+        id="credits-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="credits-heading"
+        aria-hidden="true"
+      >
         <div class="settings-card">
           <div class="panel-top">
             <span>FIELD ARCHIVE // PERSONNEL</span
             ><button id="credits-close" aria-label="Close credits">×</button>
           </div>
-          <h2>Credits</h2>
+          <h2 id="credits-heading">Credits</h2>
           <p class="setting-note">
             <b>SHADOW PROTOCOL: ZERO HOUR</b><br /><br />Created by
             <b>YAHYA IBRAHIM</b><br />Independent Field Division<br /><br />Direction
@@ -290,7 +314,29 @@
         </div>
         <div id="crosshair-note">LMB FIRE &nbsp; · &nbsp; RMB AIM</div>
       </div>
-      <div class="loading hidden" id="loading">
+      <!-- On-screen controls, enabled automatically on coarse-pointer devices
+           and toggled from Settings. Each stick is a pointer surface; the
+           action buttons are real buttons so they stay reachable. -->
+      <div id="touch-controls" class="touch-controls hidden">
+        <div class="touch-stick" id="touch-move" aria-hidden="true">
+          <i></i>
+        </div>
+        <div class="touch-stick touch-look" id="touch-look" aria-hidden="true">
+          <i></i>
+        </div>
+        <div class="touch-actions">
+          <button id="touch-fire" type="button" aria-label="Fire">FIRE</button>
+          <button id="touch-aim" type="button" aria-label="Aim">AIM</button>
+          <button id="touch-reload" type="button" aria-label="Reload">
+            RELOAD
+          </button>
+          <button id="touch-interact" type="button" aria-label="Interact">
+            USE
+          </button>
+          <button id="touch-jump" type="button" aria-label="Jump">JUMP</button>
+        </div>
+      </div>
+      <div class="loading" id="loading" role="status" aria-live="polite">
         <div class="load-word">NOVA-7 <span>//</span> INSERTION</div>
         <div class="load-bar"><i></i></div>
         <small>ESTABLISHING SECURE LINK...</small>
